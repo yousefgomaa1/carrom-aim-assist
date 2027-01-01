@@ -39,6 +39,13 @@ class ScreenCaptureService : Service() {
     private var windowManager: WindowManager? = null
     private var captureOverlay: View? = null
     @Volatile private var captureRequested = false
+    private val sessionTimeoutHandler = Handler(android.os.Looper.getMainLooper())
+    private val sessionTimeout = Runnable {
+        if (!captureRequested) {
+            sendFailure("انتهت مهلة جلسة الالتقاط قبل الضغط على الزر العائم")
+            stopSelf()
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -51,7 +58,7 @@ class ScreenCaptureService : Service() {
         createNotificationChannel()
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Carrom Aim Assist")
-            .setContentText("جاري التقاط إطار لتحليله على الجهاز")
+            .setContentText("ارجع إلى اللعبة واضغط زر الالتقاط العائم")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setOngoing(true)
             .build()
@@ -162,6 +169,7 @@ class ScreenCaptureService : Service() {
             setOnClickListener {
                 if (!captureRequested) {
                     captureRequested = true
+                    sessionTimeoutHandler.removeCallbacks(sessionTimeout)
                     text = "جاري الالتقاط..."
                 }
             }
@@ -185,6 +193,7 @@ class ScreenCaptureService : Service() {
         }
         windowManager?.addView(button, params)
         captureOverlay = button
+        sessionTimeoutHandler.postDelayed(sessionTimeout, 120_000L)
     }
     private fun sendFailure(message: String) {
         sendBroadcast(Intent(ACTION_FAILED).setPackage(packageName).putExtra(EXTRA_ERROR, message))
@@ -202,6 +211,7 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
+        sessionTimeoutHandler.removeCallbacks(sessionTimeout)
         captureOverlay?.let { view ->
             try { windowManager?.removeView(view) } catch (_: Exception) { }
         }
