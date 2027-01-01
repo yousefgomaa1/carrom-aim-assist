@@ -31,10 +31,22 @@ data class DetectedDisc(
     val bounds: PixelBounds
 )
 
+enum class PocketEstimateSource { BOARD_CORNER_GEOMETRY }
+
+data class DetectedPocket(
+    val id: String,
+    val centerX: Double,
+    val centerY: Double,
+    val radius: Double,
+    val confidence: Double,
+    val source: PocketEstimateSource
+)
+
 data class BoardDetection(
     val boardBounds: PixelBounds?,
     val discs: List<DetectedDisc>,
-    val message: String
+    val message: String,
+    val pockets: List<DetectedPocket> = emptyList()
 )
 
 /**
@@ -62,9 +74,24 @@ class BoardVisionDetector(
         } else {
             "تم تحديد اللوحة ورصد ${ordered.size} قرصًا مرشحًا. راجع العلامات قبل حساب التصويبة."
         }
-        return BoardDetection(board, ordered, message)
+        return BoardDetection(board, ordered, message, estimateCornerPockets(board))
     }
 
+    /** Corner positions are geometric estimates, not visually confirmed pocket detections. */
+    private fun estimateCornerPockets(board: PixelBounds): List<DetectedPocket> {
+        val insetX = board.width * 0.045
+        val insetY = board.height * 0.045
+        val radius = min(board.width, board.height) * 0.047
+        val centers = listOf(
+            "top-left" to (board.left + insetX to board.top + insetY),
+            "top-right" to (board.right - insetX to board.top + insetY),
+            "bottom-left" to (board.left + insetX to board.bottom - insetY),
+            "bottom-right" to (board.right - insetX to board.bottom - insetY)
+        )
+        return centers.map { (id, center) ->
+            DetectedPocket(id, center.first, center.second, radius, 0.35, PocketEstimateSource.BOARD_CORNER_GEOMETRY)
+        }
+    }
     private fun findBoardBounds(image: RasterImage): PixelBounds? {
         val w = image.width
         val h = image.height
