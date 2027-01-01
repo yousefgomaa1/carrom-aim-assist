@@ -115,5 +115,15 @@ class PhysicsCalibrator(private val baseline: PhysicsConfig = PhysicsConfig()) {
         }) { "Spin samples need finite values, positive time/radius, and non-increasing spin magnitude" }
     }
 
-
+    private fun median(values: List<Pair<Double, Double>>): Double? {
+        if (values.isEmpty()) return null
+        val sorted = values.sortedBy { it.first }
+        val totalWeight = sorted.sumOf { it.second }
+        var accumulatedWeight = 0.0
+        for ((value, weight) in sorted) {
+            accumulatedWeight += weight
+            if (accumulatedWeight >= totalWeight / 2.0) return value
+        }
+        return sorted.last().first
+    }
 }
