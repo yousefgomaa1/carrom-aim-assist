@@ -32,7 +32,7 @@ class AimPathOverlayService : Service() {
         removeOverlay()
         val striker = intent.getFloatArrayExtra(EXTRA_STRIKER_POINTS)
         val target = intent.getFloatArrayExtra(EXTRA_TARGET_POINTS)
-        if (striker.isNullOrEmpty() && target.isNullOrEmpty()) {
+        if ((striker == null || striker.isEmpty()) && (target == null || target.isEmpty())) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
