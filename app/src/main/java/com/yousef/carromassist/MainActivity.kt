@@ -1,16 +1,43 @@
 package com.yousef.carromassist
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.graphics.BitmapFactory
+import java.io.File
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private lateinit var capturePreview: ImageView
+
+    private val captureReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                ScreenCaptureService.ACTION_CAPTURED -> {
+                    val path = intent.getStringExtra(ScreenCaptureService.EXTRA_FILE_PATH)
+                    if (path != null && File(path).exists()) {
+                        capturePreview.setImageBitmap(BitmapFactory.decodeFile(path))
+                        status.text = "تم التقاط الشاشة وحفظ الصورة محليًا. الخطوة التالية: اكتشاف اللوحة والأقراص تلقائيًا."
+                    }
+                }
+                ScreenCaptureService.ACTION_FAILED -> {
+                    status.text = "فشل التقاط الشاشة: ${intent.getStringExtra(ScreenCaptureService.EXTRA_ERROR) ?: "سبب غير معروف"}"
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,7 +58,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val subtitle = TextView(this).apply {
-            text = "محرك محاكاة المسارات — إصدار تجريبي"
+            text = "التقاط الشاشة محليًا — مرحلة التطوير الأولى"
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(0, 14, 0, 22)
@@ -40,14 +67,23 @@ class MainActivity : Activity() {
             text = "اختبر محرك الفيزياء"
             setOnClickListener { runPhysicsDemo() }
         }
+        val capture = Button(this).apply {
+            text = "التقط شاشة اللعبة للتحليل"
+            setOnClickListener { requestScreenCapture() }
+        }
         status = TextView(this).apply {
-            text = "المحرك جاهز. اضغط لاختبار حركة الأقراص والتصادمات والجيوب."
+            text = "المحرك جاهز. اختبر الفيزياء أو ابدأ التقاط إطار من اللعبة بعد منح الإذن."
             textSize = 16f
             gravity = Gravity.RIGHT
             setPadding(0, 24, 0, 0)
         }
+        capturePreview = ImageView(this).apply {
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(0, 20, 0, 0)
+        }
         val note = TextView(this).apply {
-            text = "ملاحظة: هذه تجربة للمحرك ببيانات افتراضية. التقاط شاشة Yalla واكتشاف الأقراص والرسم فوق اللعبة لم تُفعّل بعد."
+            text = "الالتقاط يتم بعد موافقتك، وتُحفظ الصورة داخل التطبيق فقط. اكتشاف الأقراص ورسم المسارات التلقائي سيُضاف في المرحلة التالية."
             textSize = 13f
             gravity = Gravity.RIGHT
             setPadding(0, 24, 0, 0)
@@ -56,10 +92,48 @@ class MainActivity : Activity() {
         root.addView(title)
         root.addView(subtitle)
         root.addView(run)
+        root.addView(capture)
         root.addView(status)
+        root.addView(capturePreview, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        ))
         root.addView(note)
         val scroll = ScrollView(this).apply { addView(root) }
         setContentView(scroll)
+
+        val filter = IntentFilter().apply {
+            addAction(ScreenCaptureService.ACTION_CAPTURED)
+            addAction(ScreenCaptureService.ACTION_FAILED)
+        }
+        registerReceiver(captureReceiver, filter)
+    }
+
+    private fun requestScreenCapture() {
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE)
+    }
+
+    @Deprecated("Legacy result callback is retained for compatibility with the project's minSdk.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_CAPTURE) return
+        if (resultCode != RESULT_OK || data == null) {
+            status.text = "تم إلغاء إذن التقاط الشاشة."
+            return
+        }
+        val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
+            action = ScreenCaptureService.ACTION_CAPTURE
+            putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+            putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
+        }
+        status.text = "تم منح الإذن. جاري التقاط إطار من الشاشة..."
     }
 
     private fun runPhysicsDemo() {
@@ -83,5 +157,14 @@ class MainActivity : Activity() {
                 append("لم يتم رصد جيب للقرص.")
             }
         }
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(captureReceiver)
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val REQUEST_CAPTURE = 5101
     }
 }
