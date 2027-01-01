@@ -39,6 +39,15 @@ object DetectionDebugRenderer {
             text.color = Color.WHITE
         }
 
+        detection.pockets.forEachIndexed { index, pocket ->
+            stroke.color = Color.CYAN
+            canvas.drawCircle(pocket.centerX.toFloat(), pocket.centerY.toFloat(), pocket.radius.toFloat(), stroke)
+            fill.color = Color.CYAN
+            fill.alpha = 220
+            canvas.drawCircle(pocket.centerX.toFloat(), pocket.centerY.toFloat(), 3.5f * scale, fill)
+            text.color = Color.CYAN
+            canvas.drawText("P${index + 1}~", (pocket.centerX + pocket.radius).toFloat(), pocket.centerY.toFloat(), text)
+        }
         detection.discs.forEachIndexed { index, disc ->
             val color = when (disc.color) {
                 DiscColor.RED -> Color.rgb(255, 55, 55)
