@@ -17,5 +17,8 @@
             android:name=".ScreenCaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+        <service
+            android:name=".AimPathOverlayService"
+            android:exported="false" />
     </application>
 </manifest>
