@@ -19,6 +19,7 @@ class BoardVisionDetectorTest {
         disc(80, 110, 8, 0xffe02020.toInt())
         disc(150, 160, 8, 0xff202020.toInt())
         disc(110, 210, 8, 0xffeeeeee.toInt())
+        disc(190, 210, 9, 0xff28c85a.toInt())
         return RasterImage(width, height, pixels)
     }
 
@@ -29,6 +30,7 @@ class BoardVisionDetectorTest {
         assertTrue(result.discs.any { it.color == DiscColor.RED })
         assertTrue(result.discs.any { it.color == DiscColor.DARK })
         assertTrue(result.discs.any { it.color == DiscColor.LIGHT })
+        assertTrue(result.discs.any { it.color == DiscColor.GREEN })
     }
 
     @Test fun refusesToInventBoardForUniformImage() {
