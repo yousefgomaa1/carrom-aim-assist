@@ -22,6 +22,19 @@ class BoardAnalysisDataTest {
         assertFalse(mapped.targets.single().isStriker)
     }
 
+    @Test fun shotAdvisorRequiresDetectedStrikerAndTarget() {
+        val bounds = PixelBounds(0, 0, 99, 99)
+        val noStriker = MappedBoardState(Board(), null, emptyList(), bounds)
+        assertNull(VisionShotAdvisor.suggest(noStriker))
+        val noTarget = MappedBoardState(
+            Board(),
+            Disc("green-0", Vec2(0.5, 0.8), isStriker = true),
+            emptyList(),
+            bounds
+        )
+        assertNull(VisionShotAdvisor.suggest(noTarget))
+    }
+
     @Test fun mapperReturnsNullWhenBoardWasNotDetected() {
         assertNull(VisionPhysicsMapper.map(BoardDetection(null, emptyList(), "no board")))
     }
