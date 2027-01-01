@@ -36,11 +36,12 @@ object VisionPhysicsMapper {
             )
         }
 
-        val mapped = detection.discs.mapIndexed(::mapDisc)
-        val striker = mapped.filter { it.isStriker }.maxByOrNull { disc ->
-            detection.discs.firstOrNull { it.color == DiscColor.GREEN }?.confidence ?: 0.0
-        }
-        val targets = mapped.filterNot { it.isStriker }
+        val mapped = detection.discs.mapIndexed { index, disc -> mapDisc(disc, index) }
+        val strikerIndex = detection.discs.indices
+            .filter { detection.discs[it].role == DiscRole.STRIKER }
+            .maxByOrNull { detection.discs[it].confidence }
+        val striker = strikerIndex?.let { mapped[it] }
+        val targets = mapped.filterIndexed { index, _ -> detection.discs[index].role == DiscRole.COIN }
         return MappedBoardState(Board(), striker, targets, bounds)
     }
 }
