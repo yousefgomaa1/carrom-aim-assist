@@ -13,7 +13,7 @@ data class RasterImage(val width: Int, val height: Int, val argb: IntArray) {
     fun pixel(x: Int, y: Int): Int = argb[y * width + x]
 }
 
-enum class DiscColor { RED, DARK, LIGHT, UNKNOWN }
+enum class DiscColor { RED, DARK, LIGHT, GREEN, UNKNOWN }
 
 data class PixelBounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val width: Int get() = right - left + 1
@@ -53,7 +53,7 @@ class BoardVisionDetector(
         val board = findBoardBounds(image)
             ?: return BoardDetection(null, emptyList(), "لم أتعرف على حدود اللوحة بثقة. جرّب لقطة أوضح للوحة كاملة.")
         val discs = mutableListOf<DetectedDisc>()
-        for (color in listOf(DiscColor.RED, DiscColor.DARK, DiscColor.LIGHT)) {
+        for (color in listOf(DiscColor.RED, DiscColor.DARK, DiscColor.LIGHT, DiscColor.GREEN)) {
             discs += findComponents(image, board, color)
         }
         val ordered = discs.sortedWith(compareBy<DetectedDisc> { it.centerY }.thenBy { it.centerX })
@@ -191,6 +191,8 @@ class BoardVisionDetector(
             DiscColor.RED -> r > 135 && r > g * 1.35 && r > b * 1.25 && saturation > 70
             DiscColor.DARK -> maxC < 78 && maxC - minC < 55
             DiscColor.LIGHT -> minC > 205 && saturation < 48
+            // Yalla's green striker is saturated green; keep it separate from carrom coins.
+            DiscColor.GREEN -> g > 75 && g > r * 1.18 && g > b * 1.12 && saturation > 55
             DiscColor.UNKNOWN -> false
         }
     }
