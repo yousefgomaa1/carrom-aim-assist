@@ -182,6 +182,19 @@ class MainActivity : Activity() {
     }
 
     private fun requestScreenCapture() {
+        if (!Settings.canDrawOverlays(this)) {
+            status.text = "اسمح بالظهور فوق التطبيقات لتفعيل زر الالتقاط العائم."
+            val permissionIntent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivityForResult(permissionIntent, REQUEST_CAPTURE_OVERLAY)
+            return
+        }
+        launchScreenCapturePermission()
+    }
+
+    private fun launchScreenCapturePermission() {
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE)
     }
@@ -189,6 +202,11 @@ class MainActivity : Activity() {
     @Deprecated("Legacy result callback is retained for compatibility with the project's minSdk.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CAPTURE_OVERLAY) {
+            if (Settings.canDrawOverlays(this)) launchScreenCapturePermission()
+            else status.text = "لم يتم منح إذن زر الالتقاط العائم."
+            return
+        }
         if (requestCode == REQUEST_OVERLAY) {
             if (Settings.canDrawOverlays(this)) showLatestPathOverlay()
             else status.text = "لم يتم منح إذن الظهور فوق التطبيقات."
@@ -209,7 +227,7 @@ class MainActivity : Activity() {
         } else {
             startService(serviceIntent)
         }
-        status.text = "تم منح الإذن. جاري التقاط إطار من الشاشة..."
+        status.text = "جلسة الالتقاط جاهزة. ارجع إلى Yalla واضغط زر 📸 التقاط اللعبة العائم."
     }
 
     private fun requestPathOverlay() {
@@ -325,5 +343,6 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_CAPTURE = 5101
         private const val REQUEST_OVERLAY = 5102
+        private const val REQUEST_CAPTURE_OVERLAY = 5103
     }
 }
