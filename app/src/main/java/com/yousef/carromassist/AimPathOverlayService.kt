@@ -132,6 +132,6 @@ class AimPathOverlayService : Service() {
         const val ACTION_SHOW_PATHS = "com.yousef.carromassist.SHOW_PATHS"
         const val EXTRA_STRIKER_POINTS = "striker_points"
         const val EXTRA_TARGET_POINTS = "target_points"
-        private const val DISPLAY_DURATION_MS = 8_000L
+        private const val DISPLAY_DURATION_MS = 30_000L
     }
 }
