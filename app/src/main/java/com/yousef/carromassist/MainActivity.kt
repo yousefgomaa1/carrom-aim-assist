@@ -42,21 +42,42 @@ class MainActivity : Activity() {
                             debugFile.outputStream().use {
                                 annotated.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                             }
+                            val saved = try {
+                                CarromDatasetStore(this@MainActivity).saveSample(
+                                    bitmap,
+                                    annotated,
+                                    BoardDetectionJson.encode(detection, bitmap.width, bitmap.height)
+                                )
+                            } catch (error: Exception) {
+                                null
+                            }
+                            val physicsState = VisionPhysicsMapper.map(detection)
                             capturePreview.setImageBitmap(annotated)
                             status.text = buildString {
                                 append(detection.message)
-                                append("\nصورة التحليل: latest-board-analysis.png")
+                                append("\nالأصلية: ${saved?.originalImage ?: "تعذر الحفظ"}")
+                                append("\nصورة التحليل: ${saved?.annotatedImage ?: debugFile.absolutePath}")
+                                append("\nبيانات JSON: ${saved?.analysisJson ?: "تعذر الحفظ"}")
                                 detection.boardBounds?.let {
                                     append("\nحدود اللوحة: ${it.left}, ${it.top} إلى ${it.right}, ${it.bottom}")
                                 }
                                 append("\nالأقراص المرصودة: ${detection.discs.size}")
                                 detection.discs.forEachIndexed { index, disc ->
-                                    append("\n#${index + 1} ${disc.color}: ")
+                                    append("\n#${index + 1} ${disc.color} / ${disc.role}: ")
                                     append("(%.1f, %.1f)".format(disc.centerX, disc.centerY))
                                     append(" — نصف القطر %.1f".format(disc.radius))
                                     append(" — ثقة %.0f%%".format(disc.confidence * 100.0))
                                 }
+                                if (physicsState != null) {
+                                    append("\n\nتحويل الفيزياء: ")
+                                    append(if (physicsState.striker != null) "تم تحديد المضرب الأخضر" else "لم يتم العثور على المضرب الأخضر")
+                                    append(" — أهداف صالحة: ${physicsState.targets.size}")
+                                    physicsState.striker?.let {
+                                        append("\nموضع المضرب النسبي: (%.3f, %.3f)".format(it.position.x, it.position.y))
+                                    }
+                                }
                             }
+                            bitmap.recycle()
                         }
                     }
                 }
@@ -86,7 +107,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val subtitle = TextView(this).apply {
-            text = "التقاط الشاشة محليًا — مرحلة التطوير الأولى"
+            text = "التقاط محلي وتحليل بصري وتصدير بيانات اللوحة"
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(0, 14, 0, 22)
@@ -111,7 +132,7 @@ class MainActivity : Activity() {
             setPadding(0, 20, 0, 0)
         }
         val note = TextView(this).apply {
-            text = "الالتقاط يتم بعد موافقتك، وتُحفظ الصورة داخل التطبيق فقط. اكتشاف الأقراص ورسم المسارات التلقائي سيُضاف في المرحلة التالية."
+            text = "تُحفظ اللقطات في Pictures/CarromAssist، وملفات JSON في Downloads/CarromAssist/Dataset على Android 10 فأحدث. كل التحليل والحفظ محليان على الجهاز."
             textSize = 13f
             gravity = Gravity.RIGHT
             setPadding(0, 24, 0, 0)
