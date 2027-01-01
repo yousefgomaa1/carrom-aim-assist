@@ -44,6 +44,7 @@ object DetectionDebugRenderer {
                 DiscColor.RED -> Color.rgb(255, 55, 55)
                 DiscColor.DARK -> Color.rgb(30, 30, 30)
                 DiscColor.LIGHT -> Color.rgb(255, 255, 255)
+                DiscColor.GREEN -> Color.rgb(40, 210, 90)
                 DiscColor.UNKNOWN -> Color.MAGENTA
             }
             stroke.color = color
@@ -91,8 +92,10 @@ object DetectionDebugRenderer {
         canvas.drawText("LIGHT", 130f * scale, legendTop + 16f * scale, legend)
         legend.color = Color.LTGRAY
         canvas.drawText("DARK", 195f * scale, legendTop + 16f * scale, legend)
+        legend.color = Color.rgb(40, 210, 90)
+        canvas.drawText("GREEN", 255f * scale, legendTop + 16f * scale, legend)
         legend.color = Color.YELLOW
-        canvas.drawText("CENTER", 255f * scale, legendTop + 16f * scale, legend)
+        canvas.drawText("CENTER", 325f * scale, legendTop + 16f * scale, legend)
         return output
     }
 }
