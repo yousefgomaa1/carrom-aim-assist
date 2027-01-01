@@ -23,10 +23,10 @@ class BoardVisionDetectorTest {
         return RasterImage(width, height, pixels)
     }
 
-    @Test fun detectsSquareBoardAndThreeDiscColorClasses() {
+    @Test fun detectsSquareBoardAndFourDiscColorClasses() {
         val result = BoardVisionDetector().detect(syntheticBoard())
         assertNotNull(result.boardBounds)
-        assertEquals(3, result.discs.size)
+        assertEquals(4, result.discs.size)
         assertTrue(result.discs.any { it.color == DiscColor.RED })
         assertTrue(result.discs.any { it.color == DiscColor.DARK })
         assertTrue(result.discs.any { it.color == DiscColor.LIGHT })
