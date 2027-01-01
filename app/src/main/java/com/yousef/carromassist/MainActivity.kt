@@ -270,7 +270,8 @@ class MainActivity : Activity() {
         }
         try {
             startService(intent)
-            status.text = status.text.toString() + "\nتم عرض مسار المحاكاة فوق الشاشة لمدة 8 ثوانٍ."
+            status.text = status.text.toString() + "\nتم عرض مسار المحاكاة فوق الشاشة لمدة 30 ثانية."
+            moveTaskToBack(true)
         } catch (error: Exception) {
             status.text = "تعذر عرض المسار: ${error.message ?: "خطأ غير معروف"}"
         }
