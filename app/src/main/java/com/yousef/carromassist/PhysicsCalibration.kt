@@ -52,7 +52,8 @@ data class CalibrationReport(
 }
 
 /**
- * Robust first-pass parameter fitting.
+ * Robust first-pass parameter fitting. This implementation avoids JVM-erasure clashes
+ * by converting each observation type directly into weighted value pairs.
  * Inputs must be measured from gameplay; this class never fabricates Yalla samples.
  * Median estimates reduce sensitivity to a single badly measured observation.
  */
