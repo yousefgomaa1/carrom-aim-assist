@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
+import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -22,7 +24,9 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var capturePreview: ImageView
     private lateinit var planButton: Button
+    private lateinit var overlayButton: Button
     private var latestPhysicsState: MappedBoardState? = null
+    private var latestShotPlan: ShotPlan? = null
 
     private val captureReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -55,7 +59,9 @@ class MainActivity : Activity() {
                             }
                             val physicsState = VisionPhysicsMapper.map(detection)
                             latestPhysicsState = physicsState
+                            latestShotPlan = null
                             planButton.isEnabled = physicsState?.striker != null && physicsState.targets.isNotEmpty()
+                            overlayButton.isEnabled = false
                             capturePreview.setImageBitmap(annotated)
                             status.text = buildString {
                                 append(detection.message)
@@ -128,6 +134,11 @@ class MainActivity : Activity() {
             isEnabled = false
             setOnClickListener { calculateShotFromLatestFrame() }
         }
+        overlayButton = Button(this).apply {
+            text = "اعرض مسار التصويبة فوق اللعبة"
+            isEnabled = false
+            setOnClickListener { requestPathOverlay() }
+        }
         status = TextView(this).apply {
             text = "المحرك جاهز. اختبر الفيزياء أو ابدأ التقاط إطار من اللعبة بعد منح الإذن."
             textSize = 16f
@@ -151,6 +162,7 @@ class MainActivity : Activity() {
         root.addView(run)
         root.addView(capture)
         root.addView(planButton)
+        root.addView(overlayButton)
         root.addView(status)
         root.addView(capturePreview, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -176,6 +188,11 @@ class MainActivity : Activity() {
     @Deprecated("Legacy result callback is retained for compatibility with the project's minSdk.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_OVERLAY) {
+            if (Settings.canDrawOverlays(this)) showLatestPathOverlay()
+            else status.text = "لم يتم منح إذن الظهور فوق التطبيقات."
+            return
+        }
         if (requestCode != REQUEST_CAPTURE) return
         if (resultCode != RESULT_OK || data == null) {
             status.text = "تم إلغاء إذن التقاط الشاشة."
@@ -194,6 +211,51 @@ class MainActivity : Activity() {
         status.text = "تم منح الإذن. جاري التقاط إطار من الشاشة..."
     }
 
+    private fun requestPathOverlay() {
+        if (latestShotPlan == null || latestPhysicsState == null) {
+            status.text = "احسب اقتراح التصويبة أولًا."
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            status.text = "اسمح للتطبيق بالظهور فوق التطبيقات الأخرى، ثم ارجع للتطبيق."
+            val permissionIntent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivityForResult(permissionIntent, REQUEST_OVERLAY)
+            return
+        }
+        showLatestPathOverlay()
+    }
+
+    private fun showLatestPathOverlay() {
+        val state = latestPhysicsState ?: return
+        val plan = latestShotPlan ?: return
+        val strikerId = state.striker?.id
+        val strikerPath = plan.result.paths.firstOrNull { it.discId == strikerId }
+        val targetPath = plan.result.paths.firstOrNull { it.discId == plan.targetDiscId }
+        fun screenPoints(path: DiscPath?): FloatArray? {
+            val points = path?.points ?: return null
+            if (points.size < 2) return null
+            return points.flatMap { point ->
+                listOf(
+                    (state.sourceBounds.left + point.position.x * (state.sourceBounds.width - 1)).toFloat(),
+                    (state.sourceBounds.top + point.position.y * (state.sourceBounds.height - 1)).toFloat()
+                )
+            }.toFloatArray()
+        }
+        val intent = Intent(this, AimPathOverlayService::class.java).apply {
+            action = AimPathOverlayService.ACTION_SHOW_PATHS
+            putExtra(AimPathOverlayService.EXTRA_STRIKER_POINTS, screenPoints(strikerPath))
+            putExtra(AimPathOverlayService.EXTRA_TARGET_POINTS, screenPoints(targetPath))
+        }
+        try {
+            startService(intent)
+            status.text = status.text.toString() + "\nتم عرض مسار المحاكاة فوق الشاشة لمدة 8 ثوانٍ."
+        } catch (error: Exception) {
+            status.text = "تعذر عرض المسار: ${error.message ?: "خطأ غير معروف"}"
+        }
+    }
     private fun calculateShotFromLatestFrame() {
         val state = latestPhysicsState
         if (state?.striker == null || state.targets.isEmpty()) {
@@ -211,6 +273,8 @@ class MainActivity : Activity() {
                 null
             }
             runOnUiThread {
+                latestShotPlan = plan
+                overlayButton.isEnabled = plan != null
                 planButton.isEnabled = true
                 status.text = buildString {
                     append(previousStatus)
@@ -259,5 +323,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_CAPTURE = 5101
+        private const val REQUEST_OVERLAY = 5102
     }
 }
