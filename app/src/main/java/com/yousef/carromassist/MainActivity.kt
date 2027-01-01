@@ -32,24 +32,28 @@ class MainActivity : Activity() {
                         if (bitmap == null) {
                             status.text = "تم التقاط الشاشة لكن تعذر قراءة الصورة."
                         } else {
-                            capturePreview.setImageBitmap(bitmap)
                             val pixels = IntArray(bitmap.width * bitmap.height)
                             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                             val detection = BoardVisionDetector().detect(
                                 RasterImage(bitmap.width, bitmap.height, pixels)
                             )
+                            val annotated = DetectionDebugRenderer.render(bitmap, detection)
+                            val debugFile = File(cacheDir, "latest-board-analysis.png")
+                            debugFile.outputStream().use {
+                                annotated.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                            }
+                            capturePreview.setImageBitmap(annotated)
                             status.text = buildString {
                                 append(detection.message)
+                                append("\nصورة التحليل: latest-board-analysis.png")
                                 detection.boardBounds?.let {
                                     append("\nحدود اللوحة: ${it.left}, ${it.top} إلى ${it.right}, ${it.bottom}")
                                 }
-                                append("\n")
-                                detection.discs.groupBy { it.color }.forEach { (color, discs) ->
-                                    append("$color: ${discs.size}  ")
-                                }
-                                detection.discs.take(12).forEachIndexed { index, disc ->
-                                    append("\nقرص ${index + 1} (${disc.color}): ")
+                                append("\nالأقراص المرصودة: ${detection.discs.size}")
+                                detection.discs.forEachIndexed { index, disc ->
+                                    append("\n#${index + 1} ${disc.color}: ")
                                     append("(%.1f, %.1f)".format(disc.centerX, disc.centerY))
+                                    append(" — نصف القطر %.1f".format(disc.radius))
                                     append(" — ثقة %.0f%%".format(disc.confidence * 100.0))
                                 }
                             }
