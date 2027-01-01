@@ -21,6 +21,8 @@ import java.io.File
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var capturePreview: ImageView
+    private lateinit var planButton: Button
+    private var latestPhysicsState: MappedBoardState? = null
 
     private val captureReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -52,6 +54,8 @@ class MainActivity : Activity() {
                                 null
                             }
                             val physicsState = VisionPhysicsMapper.map(detection)
+                            latestPhysicsState = physicsState
+                            planButton.isEnabled = physicsState?.striker != null && physicsState.targets.isNotEmpty()
                             capturePreview.setImageBitmap(annotated)
                             status.text = buildString {
                                 append(detection.message)
@@ -119,6 +123,10 @@ class MainActivity : Activity() {
         val capture = Button(this).apply {
             text = "التقط شاشة اللعبة للتحليل"
             setOnClickListener { requestScreenCapture() }
+        }        planButton = Button(this).apply {
+            text = "احسب اقتراح تصويبة من آخر صورة"
+            isEnabled = false
+            setOnClickListener { calculateShotFromLatestFrame() }
         }
         status = TextView(this).apply {
             text = "المحرك جاهز. اختبر الفيزياء أو ابدأ التقاط إطار من اللعبة بعد منح الإذن."
@@ -142,6 +150,7 @@ class MainActivity : Activity() {
         root.addView(subtitle)
         root.addView(run)
         root.addView(capture)
+        root.addView(planButton)
         root.addView(status)
         root.addView(capturePreview, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -185,6 +194,41 @@ class MainActivity : Activity() {
         status.text = "تم منح الإذن. جاري التقاط إطار من الشاشة..."
     }
 
+    private fun calculateShotFromLatestFrame() {
+        val state = latestPhysicsState
+        if (state?.striker == null || state.targets.isEmpty()) {
+            status.text = "التقط صورة جديدة يظهر فيها المضرب الأخضر وقرص هدف واحد على الأقل."
+            planButton.isEnabled = false
+            return
+        }
+        planButton.isEnabled = false
+        val previousStatus = status.text.toString()
+        status.text = previousStatus + "\n\nجاري حساب اقتراح مبدئي في الخلفية..."
+        Thread({
+            val plan = try {
+                VisionShotAdvisor.suggest(state)
+            } catch (error: Exception) {
+                null
+            }
+            runOnUiThread {
+                planButton.isEnabled = true
+                status.text = buildString {
+                    append(previousStatus)
+                    append("\n\nاقتراح التصويبة (تجريبي وغير معاير):")
+                    if (plan == null) {
+                        append("\nلم أتمكن من إيجاد اقتراح بهذه البيانات.")
+                    } else {
+                        append("\nالهدف: ${plan.targetDiscId}")
+                        append("\nالجيب المتوقع في المحاكاة: ${plan.intendedPocketId}")
+                        append("\nالزاوية: %.1f درجة".format(Math.toDegrees(plan.angleRadians)))
+                        append("\nالسرعة الابتدائية الافتراضية: %.2f".format(plan.initialSpeed))
+                        append("\nنقاط المسار المحسوبة: ${plan.result.paths.firstOrNull { it.discId == plan.targetDiscId }?.points?.size ?: 0}")
+                        append("\nالنتيجة ليست ضمانًا لدخول القرص؛ يلزم قياس احتكاك وارتداد Yalla فعليًا.")
+                    }
+                }
+            }
+        }, "CarromShotPlanner").start()
+    }
     private fun runPhysicsDemo() {
         val board = Board()
         val striker = Disc("المضرب", Vec2(0.50, 0.82), Vec2(0.0, -0.85), isStriker = true)
