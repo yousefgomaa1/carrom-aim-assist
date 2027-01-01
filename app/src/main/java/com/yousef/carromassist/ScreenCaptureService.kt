@@ -7,6 +7,8 @@ import android.app.Service
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
@@ -16,6 +18,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.TextView
 import android.content.Context
 import android.content.pm.ServiceInfo
 import java.io.File
@@ -29,6 +36,9 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var workerThread: HandlerThread? = null
+    private var windowManager: WindowManager? = null
+    private var captureOverlay: View? = null
+    @Volatile private var captureRequested = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -65,8 +75,12 @@ class ScreenCaptureService : Service() {
 
         try {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            if (!Settings.canDrawOverlays(this)) {
+                throw IllegalStateException("اسمح بالظهور فوق التطبيقات لتستخدم زر التقاط اللعبة العائم")
+            }
             projection = manager.getMediaProjection(resultCode, resultData)
             startSingleFrameCapture(startId)
+            showCaptureButton()
         } catch (error: Exception) {
             sendFailure(error.message ?: "تعذر بدء التقاط الشاشة")
             stopSelf(startId)
@@ -85,6 +99,10 @@ class ScreenCaptureService : Service() {
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         imageReader!!.setOnImageAvailableListener({ reader ->
             val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+            if (!captureRequested) {
+                image.close()
+                return@setOnImageAvailableListener
+            }
             try {
                 val plane = image.planes[0]
                 val pixelStride = plane.pixelStride
@@ -130,6 +148,44 @@ class ScreenCaptureService : Service() {
         ) ?: throw IllegalStateException("تعذر إنشاء شاشة الالتقاط")
     }
 
+    private fun showCaptureButton() {
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val button = TextView(this).apply {
+            text = "📸 التقاط اللعبة"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(22, 16, 22, 16)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(35, 115, 210))
+                cornerRadius = 48f
+            }
+            setOnClickListener {
+                if (!captureRequested) {
+                    captureRequested = true
+                    text = "جاري الالتقاط..."
+                }
+            }
+        }
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = 20
+            y = 180
+        }
+        windowManager?.addView(button, params)
+        captureOverlay = button
+    }
     private fun sendFailure(message: String) {
         sendBroadcast(Intent(ACTION_FAILED).setPackage(packageName).putExtra(EXTRA_ERROR, message))
     }
@@ -146,6 +202,10 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
+        captureOverlay?.let { view ->
+            try { windowManager?.removeView(view) } catch (_: Exception) { }
+        }
+        captureOverlay = null
         virtualDisplay?.release()
         imageReader?.close()
         projection?.stop()
