@@ -1,8 +1,6 @@
 package com.yousef.carromassist
 
 import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
 
 /** Measured free-slide run on the same board scale used by the simulator. */
@@ -79,7 +77,7 @@ class PhysicsCalibrator(private val baseline: PhysicsConfig = PhysicsConfig()) {
 
         val calibrated = baseline.copy(
             slidingFriction = slide ?: baseline.slidingFriction,
-            rollingFriction = spinFriction ?: slide ?: baseline.rollingFriction,
+            rollingFriction = spinFriction ?: baseline.rollingFriction,
             discRestitution = discE?.coerceIn(0.0, 1.0) ?: baseline.discRestitution,
             wallRestitution = wallE?.coerceIn(0.0, 1.0) ?: baseline.wallRestitution
         )
