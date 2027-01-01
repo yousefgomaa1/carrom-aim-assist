@@ -22,7 +22,8 @@ data class Disc(
     val radius: Double = 0.018,
     val isStriker: Boolean = false,
     val mass: Double = 1.0,
-    var angularVelocity: Double = 0.0
+    var angularVelocity: Double = 0.0,
+    var angleRadians: Double = 0.0
 )
 
 data class Pocket(val id: String, val center: Vec2, val radius: Double = 0.047)
@@ -120,7 +121,7 @@ class CarromPhysics(
                 capturePockets(discs, pocketed)
                 for (d in discs) if (d.id !in pocketed) {
                     d.position = d.position + d.velocity * dt
-                    d.position = Vec2(d.position.x, d.position.y)
+                    d.angleRadians += d.angularVelocity * dt
                 }
                 repeat(config.solverIterations) {
                     resolveDiscCollisions(discs, pocketed)
@@ -133,8 +134,8 @@ class CarromPhysics(
             for (d in discs) {
                 val list = paths.getValue(d.id)
                 if (list.last().position.distance(d.position) >= 0.003 ||
-                    abs(list.last().angleRadians - d.angularVelocity * elapsed) >= 0.08) {
-                    list.add(PathPoint(d.position, elapsed, d.angularVelocity * elapsed))
+                    abs(list.last().angleRadians - d.angleRadians) >= 0.08) {
+                    list.add(PathPoint(d.position, elapsed, d.angleRadians))
                 }
             }
         }
