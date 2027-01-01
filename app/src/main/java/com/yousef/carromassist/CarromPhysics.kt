@@ -71,8 +71,8 @@ class CarromPhysics(
         var t = 0.0
         val maxSteps = (maxSeconds / fixedStep).toInt()
 
-        repeat(maxSteps) {
-            if (discs.all { it.id in pocketed || it.velocity.length() < 0.003 }) return@repeat
+        for (step in 0 until maxSteps) {
+            if (discs.all { it.id in pocketed || it.velocity.length() < 0.003 }) break
             for (d in discs) {
                 if (d.id in pocketed) continue
                 d.position = d.position + d.velocity * fixedStep
