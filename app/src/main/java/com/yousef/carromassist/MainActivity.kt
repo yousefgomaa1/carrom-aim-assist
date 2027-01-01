@@ -28,8 +28,32 @@ class MainActivity : Activity() {
                 ScreenCaptureService.ACTION_CAPTURED -> {
                     val path = intent.getStringExtra(ScreenCaptureService.EXTRA_FILE_PATH)
                     if (path != null && File(path).exists()) {
-                        capturePreview.setImageBitmap(BitmapFactory.decodeFile(path))
-                        status.text = "تم التقاط الشاشة وحفظ الصورة محليًا. الخطوة التالية: اكتشاف اللوحة والأقراص تلقائيًا."
+                        val bitmap = BitmapFactory.decodeFile(path)
+                        if (bitmap == null) {
+                            status.text = "تم التقاط الشاشة لكن تعذر قراءة الصورة."
+                        } else {
+                            capturePreview.setImageBitmap(bitmap)
+                            val pixels = IntArray(bitmap.width * bitmap.height)
+                            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                            val detection = BoardVisionDetector().detect(
+                                RasterImage(bitmap.width, bitmap.height, pixels)
+                            )
+                            status.text = buildString {
+                                append(detection.message)
+                                detection.boardBounds?.let {
+                                    append("\nحدود اللوحة: ${it.left}, ${it.top} إلى ${it.right}, ${it.bottom}")
+                                }
+                                append("\n")
+                                detection.discs.groupBy { it.color }.forEach { (color, discs) ->
+                                    append("$color: ${discs.size}  ")
+                                }
+                                detection.discs.take(12).forEachIndexed { index, disc ->
+                                    append("\nقرص ${index + 1} (${disc.color}): ")
+                                    append("(%.1f, %.1f)".format(disc.centerX, disc.centerY))
+                                    append(" — ثقة %.0f%%".format(disc.confidence * 100.0))
+                                }
+                            }
+                        }
                     }
                 }
                 ScreenCaptureService.ACTION_FAILED -> {
