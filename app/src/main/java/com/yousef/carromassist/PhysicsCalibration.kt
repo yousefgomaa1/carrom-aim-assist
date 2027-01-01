@@ -64,18 +64,18 @@ class PhysicsCalibrator(private val baseline: PhysicsConfig = PhysicsConfig()) {
         validate(data)
 
         val slide = median(data.freeRolls.map {
-            it.initialSpeed.pow(2) / (2.0 * it.stoppingDistance)
-        }.weighted())
+            (it.initialSpeed.pow(2) / (2.0 * it.stoppingDistance)) to it.weight
+        })
         val discE = median(data.discImpacts.map {
-            it.relativeNormalSpeedAfter / it.relativeNormalSpeedBefore
-        }.weighted())
+            (it.relativeNormalSpeedAfter / it.relativeNormalSpeedBefore) to it.weight
+        })
         val wallE = median(data.wallImpacts.map {
-            it.normalSpeedAfter / it.normalSpeedBefore
-        }.weighted())
+            (it.normalSpeedAfter / it.normalSpeedBefore) to it.weight
+        })
         val spinFriction = median(data.spinDecays.map {
-            abs(it.initialAngularSpeed - it.finalAngularSpeed) *
-                it.radius / it.elapsedSeconds
-        }.weighted())
+            (abs(it.initialAngularSpeed - it.finalAngularSpeed) *
+                it.radius / it.elapsedSeconds) to it.weight
+        })
 
         val calibrated = baseline.copy(
             slidingFriction = slide ?: baseline.slidingFriction,
@@ -116,38 +116,5 @@ class PhysicsCalibrator(private val baseline: PhysicsConfig = PhysicsConfig()) {
         }) { "Spin samples need finite values, positive time/radius, and non-increasing spin magnitude" }
     }
 
-    private fun List<Pair<Double, Double>>.weighted(): List<Pair<Double, Double>> = this
 
-    private fun median(values: List<Pair<Double, Double>>): Double? {
-        if (values.isEmpty()) return null
-        val sorted = values.sortedBy { it.first }
-        val totalWeight = sorted.sumOf { it.second }
-        var accumulated = 0.0
-        for ((value, weight) in sorted) {
-            accumulated += weight
-            if (accumulated >= totalWeight / 2.0) return value
-        }
-        return sorted.last().first
-    }
-
-    private fun List<Double>.weighted(): List<Pair<Double, Double>> =
-        mapIndexed { index, value ->
-            val weight = when {
-                index < 0 -> 1.0
-                else -> 1.0
-            }
-            value to weight
-        }
-
-    private fun List<FreeRollObservation>.weighted(): List<Pair<Double, Double>> =
-        map { (it.initialSpeed.pow(2) / (2.0 * it.stoppingDistance)) to it.weight }
-
-    private fun List<DiscImpactObservation>.weighted(): List<Pair<Double, Double>> =
-        map { (it.relativeNormalSpeedAfter / it.relativeNormalSpeedBefore) to it.weight }
-
-    private fun List<WallImpactObservation>.weighted(): List<Pair<Double, Double>> =
-        map { (it.normalSpeedAfter / it.normalSpeedBefore) to it.weight }
-
-    private fun List<SpinDecayObservation>.weighted(): List<Pair<Double, Double>> =
-        map { (abs(it.initialAngularSpeed - it.finalAngularSpeed) * it.radius / it.elapsedSeconds) to it.weight }
 }
