@@ -42,7 +42,19 @@ object VisionPhysicsMapper {
             .maxByOrNull { detection.discs[it].confidence }
         val striker = strikerIndex?.let { mapped[it] }
         val targets = mapped.filterIndexed { index, _ -> detection.discs[index].role == DiscRole.COIN }
-        return MappedBoardState(Board(), striker, targets, bounds)
+        val minSide = minOf(bounds.width, bounds.height).toDouble()
+        val mappedPockets = detection.pockets.map { pocket ->
+            Pocket(
+                pocket.id,
+                Vec2(
+                    ((pocket.centerX - bounds.left) / (bounds.width - 1)).coerceIn(0.0, 1.0),
+                    ((pocket.centerY - bounds.top) / (bounds.height - 1)).coerceIn(0.0, 1.0)
+                ),
+                (pocket.radius / minSide).coerceIn(0.01, 0.10)
+            )
+        }
+        val physicsBoard = Board(pockets = mappedPockets.ifEmpty { Board().pockets })
+        return MappedBoardState(physicsBoard, striker, targets, bounds)
     }
 }
 
@@ -76,11 +88,14 @@ object BoardDetectionJson {
         val boardJson = bounds?.let {
             """{"left":${it.left},"top":${it.top},"right":${it.right},"bottom":${it.bottom},"width":${it.width},"height":${it.height}}"""
         } ?: "null"
+        val pocketsJson = detection.pockets.map { pocket ->
+            """{"id":${quote(pocket.id)},"centerX":${number(pocket.centerX)},"centerY":${number(pocket.centerY)},"radius":${number(pocket.radius)},"confidence":${number(pocket.confidence)},"source":${quote(pocket.source.name)}}"""
+        }.joinToString(",")
         val discsJson = detection.discs.mapIndexed { index, disc ->
             val normalizedX = bounds?.let { (disc.centerX - it.left) / (it.width - 1).coerceAtLeast(1) }
             val normalizedY = bounds?.let { (disc.centerY - it.top) / (it.height - 1).coerceAtLeast(1) }
             """{"id":${quote("disc-${index + 1}")},"color":${quote(disc.color.name)},"role":${quote(disc.role.name)},"centerX":${number(disc.centerX)},"centerY":${number(disc.centerY)},"radius":${number(disc.radius)},"normalizedX":${normalizedX?.let(::number) ?: "null"},"normalizedY":${normalizedY?.let(::number) ?: "null"},"confidence":${number(disc.confidence)}}"""
         }.joinToString(",")
-        return """{"schemaVersion":1,"image":{"width":$imageWidth,"height":$imageHeight},"board":$boardJson,"discs":[$discsJson],"message":${quote(detection.message)}}"""
+        return """{"schemaVersion":1,"image":{"width":$imageWidth,"height":$imageHeight},"board":$boardJson,"pockets":[$pocketsJson],"discs":[$discsJson],"message":${quote(detection.message)}}"""
     }
 }
