@@ -46,6 +46,21 @@ object VisionPhysicsMapper {
     }
 }
 
+
+/** Small first-pass advisor. Its score is heuristic until measured Yalla physics is available. */
+object VisionShotAdvisor {
+    fun suggest(state: MappedBoardState): ShotPlan? {
+        val striker = state.striker ?: return null
+        val nearestTarget = state.targets.minByOrNull { it.position.distance(striker.position) } ?: return null
+        return ShotPlanner(CarromPhysics(state.board)).bestShot(
+            striker = striker,
+            targets = listOf(nearestTarget),
+            pockets = state.board.pockets,
+            speedCandidates = listOf(0.65, 0.90)
+        )
+    }
+}
+
 /** Stable, dependency-free JSON export for datasets and offline inspection. */
 object BoardDetectionJson {
     fun encode(detection: BoardDetection, imageWidth: Int, imageHeight: Int): String {
