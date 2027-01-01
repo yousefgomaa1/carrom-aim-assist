@@ -11,7 +11,8 @@ class BoardAnalysisDataTest {
                 DetectedDisc(DiscColor.GREEN, 110.0, 180.0, 10.0, 0.9, PixelBounds(100, 170, 120, 190)),
                 DetectedDisc(DiscColor.RED, 60.0, 70.0, 9.0, 0.8, PixelBounds(51, 61, 69, 79))
             ),
-            "ok"
+            "ok",
+            listOf(DetectedPocket("top-left", 19.0, 29.0, 9.4, 0.35, PocketEstimateSource.BOARD_CORNER_GEOMETRY))
         )
         val mapped = VisionPhysicsMapper.map(detection)!!
         assertNotNull(mapped.striker)
@@ -20,6 +21,8 @@ class BoardAnalysisDataTest {
         assertEquals(0.8, mapped.striker!!.position.y, 0.001)
         assertEquals(1, mapped.targets.size)
         assertFalse(mapped.targets.single().isStriker)
+        assertEquals(1, mapped.board.pockets.size)
+        assertEquals("top-left", mapped.board.pockets.single().id)
     }
 
     @Test fun shotAdvisorRequiresDetectedStrikerAndTarget() {
@@ -48,6 +51,7 @@ class BoardAnalysisDataTest {
         val json = BoardDetectionJson.encode(detection, 100, 100)
         assertTrue(json.contains("\"color\":\"GREEN\""))
         assertTrue(json.contains("\"role\":\"STRIKER\""))
+        assertTrue(json.contains("\"pockets\":["))
         assertTrue(json.contains("\"normalizedX\":0.50505"))
         assertTrue(json.contains("\"normalizedY\":0.75758"))
     }
