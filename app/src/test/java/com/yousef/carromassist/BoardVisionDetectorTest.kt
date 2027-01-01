@@ -26,6 +26,8 @@ class BoardVisionDetectorTest {
     @Test fun detectsSquareBoardAndFourDiscColorClasses() {
         val result = BoardVisionDetector().detect(syntheticBoard())
         assertNotNull(result.boardBounds)
+        assertEquals(4, result.pockets.size)
+        assertTrue(result.pockets.all { it.source == PocketEstimateSource.BOARD_CORNER_GEOMETRY })
         assertEquals(4, result.discs.size)
         assertTrue(result.discs.any { it.color == DiscColor.RED })
         assertTrue(result.discs.any { it.color == DiscColor.DARK })
