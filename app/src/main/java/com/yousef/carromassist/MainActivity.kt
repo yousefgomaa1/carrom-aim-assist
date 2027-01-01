@@ -129,7 +129,8 @@ class MainActivity : Activity() {
         val capture = Button(this).apply {
             text = "التقط شاشة اللعبة للتحليل"
             setOnClickListener { requestScreenCapture() }
-        }        planButton = Button(this).apply {
+        }
+        planButton = Button(this).apply {
             text = "احسب اقتراح تصويبة من آخر صورة"
             isEnabled = false
             setOnClickListener { calculateShotFromLatestFrame() }
