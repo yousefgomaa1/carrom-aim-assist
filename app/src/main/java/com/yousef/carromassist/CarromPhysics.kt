@@ -73,6 +73,17 @@ class CarromPhysics(
 
         for (step in 0 until maxSteps) {
             if (discs.all { it.id in pocketed || it.velocity.length() < 0.003 }) break
+            // Detect discs already inside a pocket before advancing (including stationary discs).
+            for (d in discs) {
+                if (d.id in pocketed) continue
+                val enteredPocket = board.pockets.firstOrNull {
+                    d.position.distance(it.center) <= it.radius * 0.78
+                }
+                if (enteredPocket != null) {
+                    pocketed[d.id] = enteredPocket.id
+                    d.velocity = Vec2(0.0, 0.0)
+                }
+            }
             for (d in discs) {
                 if (d.id in pocketed) continue
                 d.position = d.position + d.velocity * fixedStep
